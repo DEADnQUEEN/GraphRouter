@@ -15,7 +15,7 @@ type OrderedList[T Comparable] struct {
 	count int
 }
 
-func (o *OrderedList[T]) GetLength() int {
+func (o *OrderedList[T]) Count() int {
 	return o.count
 }
 

@@ -2,6 +2,7 @@ package router
 
 import (
 	"fmt"
+	"math/rand"
 )
 
 const (
@@ -24,24 +25,39 @@ type Node struct {
 	start *Node
 	end   *Node
 
-	incomingRoads []*Road
-	upcomingRoads []*Road
+	incomingRoads         []*Road
+	cachedIncomingRoadIDs []int
+
+	upcomingRoads         []*Road
+	cachedUpcomingRoadIDs []int
 
 	shortestRoad *Road
 	length       float64
 	cachedLength bool
 }
 
+func (n *Node) Tick() {
+	for _, road := range n.incomingRoads {
+		if road.light != nil {
+			road.light.Tick()
+		}
+	}
+}
+
+func (n *Node) GetUpcomingRoadsIDs() []int {
+	return n.cachedUpcomingRoadIDs
+}
+
 func (n *Node) IsStart() bool {
 	if n.start == nil {
-		panic("start node is nil")
+		return false
 	}
 	return n == n.start
 }
 
 func (n *Node) IsEnd() bool {
 	if n.end == nil {
-		panic("end node is nil")
+		return false
 	}
 	return n == n.end
 }
@@ -67,15 +83,19 @@ func (n *Node) GetStartVector() float64 {
 func (n *Node) AddIncomingRoad(road *Road) {
 	if n.incomingRoads == nil {
 		n.incomingRoads = make([]*Road, 0, 1)
+		n.cachedIncomingRoadIDs = make([]int, 0, 1)
 	}
 	n.incomingRoads = append(n.incomingRoads, road)
+	n.cachedIncomingRoadIDs = append(n.cachedIncomingRoadIDs, road.RoadID)
 }
 
 func (n *Node) AddUpcomingRoad(road *Road) {
 	if n.upcomingRoads == nil {
 		n.upcomingRoads = make([]*Road, 0, 1)
+		n.cachedUpcomingRoadIDs = make([]int, 0, 1)
 	}
 	n.upcomingRoads = append(n.upcomingRoads, road)
+	n.cachedUpcomingRoadIDs = append(n.cachedUpcomingRoadIDs, road.RoadID)
 }
 
 func (n *Node) SetShortestRoad(road *Road) {
@@ -129,23 +149,62 @@ func (n *Node) String() string {
 	return fmt.Sprintf("X: %5.2f; Y: %5.2f", n.X, n.Y)
 }
 
-func (n *Node) RoadStrings() [][]string {
-	var out = make([][]string, 0, 3)
+func (n *Node) RoadStrings() [][]*string {
+	var out = make([][]*string, 0, 3)
 	for i := 0; i < 3; i++ {
-		out = append(out, make([]string, 3))
+		out = append(out, make([]*string, 3))
 		for j := 0; j < 3; j++ {
-			out[i][j] = " "
+			out[i][j] = nil
 		}
 	}
-	for _, road := range n.upcomingRoads {
-		out[int(road.dy())+1][int(road.dx())+1] = fmt.Sprintf("%s", road)
+
+	for _, road := range n.incomingRoads {
+		var text = fmt.Sprintf("%s", road)
+		out[1-int(road.dy())][1-int(road.dx())] = &text
 	}
+
 	if n.IsStart() {
-		out[1][1] = Green + "s" + Reset
+		var text = Green + "ss" + Reset + "\n" + Green + "ss" + Reset
+		out[1][1] = &text
 	} else if n.IsEnd() {
-		out[1][1] = Red + "e" + Reset
+		var text = Red + "ee" + Reset + "\n" + Red + "ee" + Reset
+		out[1][1] = &text
 	} else {
-		out[1][1] = Cyan + "n" + Reset
+		var text = Cyan + "nn" + Reset + "\n" + Cyan + "nn" + Reset
+		out[1][1] = &text
 	}
+
 	return out
+}
+
+func (n *Node) SetLights() {
+	var greenTimeout = rand.Intn(20) + 20
+	var green = NewColor("green", Green, greenTimeout, true)
+	var yellowTimeout = rand.Intn(3) + 1
+	var yellow = NewColor("yellow", Yellow, yellowTimeout, false)
+	var redTimeout = rand.Intn(20) + 20
+	var red = NewColor("red", Red, redTimeout, false)
+
+	var lights = []*LightColor{green, yellow, red, yellow}
+
+	switch len(n.incomingRoads) {
+	case 3:
+		var rnd = rand.Int31n(3)
+		for i, road := range n.incomingRoads {
+			road.light = NewRoadLight(lights)
+
+			if int(rnd) == i {
+				road.light.currentColor = 2
+			}
+		}
+	case 4:
+		var rnd = rand.Int31n(2)
+		for i, road := range n.incomingRoads {
+			road.light = NewRoadLight(lights)
+
+			if int(rnd) == i%2 {
+				road.light.currentColor = 2
+			}
+		}
+	}
 }

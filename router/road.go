@@ -2,6 +2,8 @@ package router
 
 import (
 	"fmt"
+	"testRoute/utils"
+	"time"
 )
 
 type Road struct {
@@ -14,11 +16,36 @@ type Road struct {
 
 	weight float64
 	cached bool
+
+	carQueue utils.Queue[*Car]
+	light    *RoadLight
+}
+
+func (r *Road) Tick() {
+	if r.light != nil {
+		r.light.Tick()
+
+		if !r.light.CanMove() {
+			return
+		}
+	}
+
+	car, ok := r.carQueue.Dequeue()
+	if !ok {
+		return
+	}
+
+	(*car).MoveToRoad(r.ToNode.upcomingRoads)
+}
+
+func (r *Road) GetStringState() string {
+	return fmt.Sprintf("%d", r.carQueue.Count())
 }
 
 func (r *Road) IsShortestRoad() bool {
 	return r == r.ToNode.shortestRoad
 }
+
 func (r *Road) SetVisit() {
 	r.visited = true
 
@@ -32,39 +59,46 @@ func (r *Road) SetVisit() {
 	}
 }
 
-func (r *Road) String() string {
-	var dx = int(r.dx()) + 1
-	var dy = int(r.dy()) + 1
+func (r *Road) ToString() string {
+	var route = fmt.Sprintf("%d", r.carQueue.Count())
 
-	var route = "x"
+	if r.light == nil {
+		var dx = int(r.dx()) + 1
+		var dy = int(r.dy()) + 1
 
-	if dy == 0 && dx == 0 {
-		route = "\\"
-	} else if dy == 2 && dx == 2 {
-		route = "\\"
-	} else if dy == 2 && dx == 0 {
-		route = "/"
-	} else if dy == 0 && dx == 2 {
-		route = "/"
-	} else if dy == 1 {
-		route = "-"
-	} else if dx == 1 {
-		route = "|"
+		route = "x"
+
+		if dy == 1 {
+			route = "-"
+		} else if dx == 1 {
+			route = "|"
+		}
+
+		return Gray + route + Reset
 	}
 
-	if r.isRoute {
-		return White + route + Reset
-	}
-
-	if r.visited {
-		return Red + route + Reset
-	}
-
-	return Gray + route + Reset
+	return r.light.GetColor() + route + Reset
 }
 
-func (r *Road) ToString() string {
-	return fmt.Sprintf("%s, %s, %d, %t", r.FromNode, r.ToNode, r.RoadID, r.visited)
+func (r *Road) String() string {
+	if r.light == nil {
+		var dx = int(r.dx()) + 1
+		var dy = int(r.dy()) + 1
+
+		var route = "xx"
+
+		if dy == 1 {
+			route = "--"
+		} else if dx == 1 {
+			route = "||"
+		}
+
+		route = fmt.Sprintf("%s%s%s", Gray, route, Reset)
+
+		return fmt.Sprintf("%s\n%s", route, route)
+	}
+
+	return fmt.Sprintf("%s%2d\n%2d%s", r.light.GetColor(), r.light.GetRemainTime()/time.Millisecond, r.carQueue.Count(), Reset)
 }
 
 func (r *Road) GetObjectWeight() float64 {

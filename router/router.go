@@ -40,7 +40,7 @@ func (r *Router) FindRoute(from *Node, to *Node, printFunc *func()) float64 {
 		order.AddInOrder(&(*road))
 	}
 
-	for order.GetLength() > 0 {
+	for order.Count() > 0 {
 		road, err := order.GetFromOrder()
 		if err != nil {
 			panic(err)
